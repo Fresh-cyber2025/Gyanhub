@@ -1,0 +1,109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (from Auth)
+    // Fields:
+    //   - email: string (required)
+    //   - name: string (required)
+    //   - is_premium: number
+    //   - subscription_plan: string ('free', 'monthly', 'yearly')
+    //   - subscription_expiry: string (ISO date)
+    //   - upload_count: number
+    //   - free_downloads_available: number
+    //   - storage_limit_mb: number
+    //   - storage_used_mb: number
+    //   - created_at: string (ISO date)
+    //
+    // Collection: content
+    // Document ID: contentId
+    // Fields:
+    //   - title: string (required)
+    //   - author: string (required)
+    //   - category: string
+    //   - type: string ('document', 'ebook', 'audiobook', 'magazine')
+    //   - description: string
+    //   - thumbnail_url: string
+    //   - file_url: string
+    //   - file_size_mb: number
+    //   - is_premium_only: number
+    //   - uploaded_by: string (userId)
+    //   - created_at: string (ISO date)
+    //
+    // Collection: users/{userId}/downloads
+    // Document ID: downloadId
+    // Fields:
+    //   - user_id: string (userId)
+    //   - content_id: string
+    //   - method: string ('payment', 'ads', 'credit')
+    //   - created_at: string (ISO date)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'name']) &&
+             data.email is string && isValidEmail(data.email) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100;
+    }
+
+    function isValidContent(data) {
+      return data.keys().hasAll(['title', 'author', 'type', 'uploaded_by']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.author is string && data.author.size() > 0 && data.author.size() < 100 &&
+             data.type in ['document', 'ebook', 'audiobook', 'magazine'] &&
+             data.uploaded_by == request.auth.uid;
+    }
+
+    function isValidDownload(data, userId) {
+      return data.keys().hasAll(['user_id', 'content_id', 'method']) &&
+             data.user_id == userId &&
+             data.user_id == request.auth.uid &&
+             data.method in ['payment', 'ads', 'credit'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) &&
+                      request.resource.data.email == resource.data.email; // Email immutable
+      
+      match /downloads/{downloadId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDownload(request.resource.data, userId);
+      }
+    }
+
+    match /content/{contentId} {
+      allow read: if true; // Publicly readable library
+      allow create: if isAuthenticated() && isValidContent(request.resource.data);
+      allow update: if isAuthenticated() && 
+                      (resource.data.uploaded_by == request.auth.uid || 
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['file_size_mb', 'thumbnail_url'])) &&
+                      isValidContent(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.uploaded_by == request.auth.uid;
+    }
+  }
+}

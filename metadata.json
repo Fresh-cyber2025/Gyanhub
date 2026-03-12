@@ -1,0 +1,9 @@
+{
+  "name": "Gyanhub - Digital Library & Media Platform",
+  "version": "3.6.0",
+  "description": "A comprehensive digital library for documents, eBooks, audiobooks, and more. Features premium subscriptions, ad integration, and AI-powered image editing.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

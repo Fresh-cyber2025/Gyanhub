@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile and subscription data",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "is_premium": { "type": "integer" },
+        "subscription_plan": { "type": "string", "enum": ["free", "monthly", "yearly"] },
+        "subscription_expiry": { "type": "string", "format": "date-time" },
+        "upload_count": { "type": "integer" },
+        "free_downloads_available": { "type": "integer" },
+        "storage_limit_mb": { "type": "integer" },
+        "storage_used_mb": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name"]
+    },
+    "Content": {
+      "title": "Content Item",
+      "description": "Ebooks, audiobooks, magazines, etc.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "category": { "type": "string" },
+        "type": { "type": "string", "enum": ["document", "ebook", "audiobook", "magazine"] },
+        "description": { "type": "string" },
+        "thumbnail_url": { "type": "string", "format": "uri" },
+        "file_url": { "type": "string" },
+        "file_size_mb": { "type": "number" },
+        "is_premium_only": { "type": "integer" },
+        "uploaded_by": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "author", "type", "uploaded_by"]
+    },
+    "Download": {
+      "title": "User Download",
+      "description": "Record of a user downloading content",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string" },
+        "content_id": { "type": "string" },
+        "method": { "type": "string", "enum": ["payment", "ads", "credit"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "content_id", "method"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/content/{contentId}": {
+      "schema": "Content",
+      "description": "Library content"
+    },
+    "/users/{userId}/downloads/{downloadId}": {
+      "schema": "Download",
+      "description": "User download history"
+    }
+  }
+}
